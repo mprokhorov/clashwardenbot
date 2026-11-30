@@ -721,7 +721,7 @@ async def contributions(
                 for i, row in enumerate(rows):
                     text += (
                         f'{i + 1}. {dm.of.to_html(dm.load_name(row['player_tag']))}: '
-                        f'{row['sum_gold_amount']} {dm.of.get_capital_gold_emoji()}\n'
+                        f'{dm.of.separate_thousands(row['sum_gold_amount'])} {dm.of.get_capital_gold_emoji()}\n'
                     )
                 val = await dm.acquired_connection.fetchval('''
                     SELECT SUM(gold_amount)
@@ -730,7 +730,7 @@ async def contributions(
                 ''', dm.clan_tag, dm.of.to_datetime(raids['startTime']))
                 text += (
                     f'\n'
-                    f'Всего вложено с начала последних рейдов: {val} {dm.of.get_capital_gold_emoji()}'
+                    f'Всего вложено с начала последних рейдов: {dm.of.separate_thousands(val)} {dm.of.get_capital_gold_emoji()}'
                 )
             else:
                 text += f'Список пуст\n'
@@ -757,7 +757,7 @@ async def contributions(
         for i, row in enumerate(rows):
             text += (
                 f'{dm.of.to_html(dm.load_name(row['player_tag']))}: '
-                f'{row['gold_amount']} {dm.of.get_capital_gold_emoji()} '
+                f'{dm.of.separate_thousands(row['gold_amount'])} {dm.of.get_capital_gold_emoji()} '
                 f'({dm.of.shortest_datetime(row['contribution_timestamp'])})\n'
             )
         if len(rows) == 0:
@@ -796,7 +796,7 @@ async def donations(dm: DatabaseManager, chat_id: int) -> tuple[str, ParseMode, 
     for i, row in enumerate(rows):
         text += (
             f'{i + 1}. {dm.of.to_html(row['player_name'])}, {dm.of.role(row['player_role'])}: '
-            f'{row['donations_given']}🏅\n'
+            f'{dm.of.separate_thousands(row['donations_given'])}🏅\n'
         )
     consider_donations = await dm.acquired_connection.fetchval('''
         SELECT consider_donations
@@ -819,13 +819,13 @@ async def donations(dm: DatabaseManager, chat_id: int) -> tuple[str, ParseMode, 
             text += (
                 f'\n'
                 f'<b>⬇️ Будет понижен</b>\n'
-                f'{dm.of.to_html(rows[0]['player_name'])}: {rows[0]['donations_given']}🏅\n'
+                f'{dm.of.to_html(rows[0]['player_name'])}: {dm.of.separate_thousands(rows[0]['donations_given'])}🏅\n'
             )
         elif len(rows) > 1:
             text += (
                 f'\n'
                 f'<b>⬇️ Будут понижены</b>\n'
-                f'{', '.join(f'{dm.of.to_html(row['player_name'])}: {row['donations_given']}🏅' for row in rows)}\n'
+                f'{', '.join(f'{dm.of.to_html(row['player_name'])}: {dm.of.separate_thousands(row['donations_given'])}🏅' for row in rows)}\n'
             )
 
         rows = await dm.acquired_connection.fetch('''
@@ -843,13 +843,13 @@ async def donations(dm: DatabaseManager, chat_id: int) -> tuple[str, ParseMode, 
             text += (
                 f'\n'
                 f'<b>⬆️ Будет повышен</b>\n'
-                f'{dm.of.to_html(rows[0]['player_name'])}: {rows[0]['donations_given']}🏅\n'
+                f'{dm.of.to_html(rows[0]['player_name'])}: {dm.of.separate_thousands(rows[0]['donations_given'])}🏅\n'
             )
         elif len(rows) > 1:
             text += (
                 f'\n'
                 f'<b>⬆️ Будут повышены</b>\n'
-                f'{', '.join(f'{dm.of.to_html(row['player_name'])}: {row['donations_given']}🏅' for row in rows)}\n'
+                f'{', '.join(f'{dm.of.to_html(row['player_name'])}: {dm.of.separate_thousands(row['donations_given'])}🏅' for row in rows)}\n'
             )
     button_row = []
     update_button = InlineKeyboardButton(

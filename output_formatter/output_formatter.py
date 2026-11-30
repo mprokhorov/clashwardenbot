@@ -677,7 +677,7 @@ class OutputFormatter:
         else:
             text = (
                 f'\n'
-                f'Серия побед противника: {war_win_streak}\n'
+                f'Серия побед противника: {self.separate_thousands(war_win_streak)}\n'
                 f'\n'
             )
         if clan_war_log is None:
@@ -803,11 +803,12 @@ class OutputFormatter:
             )
         text += (
             f'Сделано атак: {raids.get('totalAttacks', 0)} / {6 * 50} 🗡️\n'
-            f'Получено столичного золота: {raids.get('capitalTotalLoot', 0)} {self.get_capital_gold_emoji()}\n'
+            f'Получено столичного золота: {self.separate_thousands(raids.get('capitalTotalLoot', 0))} {self.get_capital_gold_emoji()}\n'
         )
         if self.state(raids) in ['ended'] and 'offensiveReward' in raids and 'defensiveReward' in raids:
             text += (
-                f'Награда за 6 атак: {int(raids['offensiveReward']) * 6 + int(raids['defensiveReward'])} '
+                f'Награда за 6 атак: '
+                f'{self.separate_thousands(int(raids['offensiveReward']) * 6 + int(raids['defensiveReward']))} '
                 f'{self.get_raid_medal_emoji()}\n'
             )
         return text
@@ -1152,23 +1153,24 @@ class OutputFormatter:
     @staticmethod
     def points_count_to_text(points_count: float) -> str:
         if points_count != int(points_count):
-            return f'{points_count:g} балла'
-        if 5 <= abs(points_count) <= 20:
-            return f'{int(points_count)} баллов'
+            return f'{OutputFormatter.format_and_rstrip(points_count, 6)} балла'
+        formatted = OutputFormatter.separate_thousands(int(points_count))
+        if 5 <= abs(points_count) % 100 <= 20:
+            return f'{formatted} баллов'
         if abs(points_count) % 10 == 1:
-            return f'{int(points_count)} балл'
+            return f'{formatted} балл'
         if 2 <= abs(points_count) % 10 <= 4:
-            return f'{int(points_count)} балла'
+            return f'{formatted} балла'
         else:
-            return f'{int(points_count)} баллов'
+            return f'{formatted} баллов'
 
     @staticmethod
-    def separate_thousands(number: int) -> str:
+    def separate_thousands(number: int | float) -> str:
         return f'{number:,}'.replace(',', ' ')
 
     @staticmethod
     def format_and_rstrip(number, decimal_places):
-        formatted_string = f'{number:.{decimal_places}f}'
+        formatted_string = f'{number:,.{decimal_places}f}'.replace(',', ' ')
         if '.' in formatted_string:
             formatted_string = formatted_string.rstrip('0')
             if formatted_string.endswith('.'):

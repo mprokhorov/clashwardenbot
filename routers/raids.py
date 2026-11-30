@@ -176,7 +176,7 @@ async def raids_attacks(
         for i, raids_member in enumerate(raids_members):
             text += (
                 f'{i + 1}. {dm.of.to_html(dm.load_name(raids_member.player_tag))}: '
-                f'{raids_member.gold_looted} {dm.of.get_capital_gold_emoji()} '
+                f'{dm.of.separate_thousands(raids_member.gold_looted)} {dm.of.get_capital_gold_emoji()} '
                 f'({raids_member.attacks_spent} / {raids_member.attacks_limit})\n'
             )
         if len(raids_members) == 0:
@@ -429,7 +429,7 @@ async def raids_all_list(
         total_attacks = rw['total_attacks'] or 0
         if rw['state'] == 'ended' and rw['offensive_reward'] is not None and rw['defensive_reward'] is not None:
             medals = rw['offensive_reward'] * 6 + rw['defensive_reward']
-            summary = f'{medals} ⚪ ({total_attacks} 🗡)'
+            summary = f'{dm.of.separate_thousands(medals)} ⚪ ({total_attacks} 🗡)'
         else:
             summary = f'{total_attacks} 🗡'
         button_rows.append([InlineKeyboardButton(

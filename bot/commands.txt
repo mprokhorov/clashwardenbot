@@ -14,7 +14,7 @@ cwl_clans               | 📶 Уровни ТХ кланов в ЛВК         
 cwl_skips               | 🕒 Не проатаковавшие в ЛВК              | group, private | CWL
 cwl_ping                | 🔔 Напомнить об атаках в ЛВК            | group          | CWL
 raids_info              | ⚔️ Информация о рейдах                  | group, private | RW
-raids_attacks           | 🗡️ Атаки в рейдах                       | group, private | RW
+raids_loot              | 🗡️ Атаки в рейдах                       | group, private | RW
 raids_skips             | 🕒 Не проатаковавшие в рейдах           | group, private | RW
 raids_ping              | 🔔 Напомнить об атаках в рейдах         | group          | RW
 raids_analysis          | 📊 Анализ атак в рейдах                 | group, private | RW

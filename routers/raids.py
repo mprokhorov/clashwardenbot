@@ -21,11 +21,11 @@ RAIDS_PAGE_SIZE = 10
 
 class OutputView(IntEnum):
     raids_info = auto()
-    raids_attacks = auto()
+    raids_loot = auto()
     raids_skips = auto()
     raids_analysis = auto()
     raids_info_all = auto()
-    raids_attacks_all = auto()
+    raids_loot_all = auto()
     raids_skips_all = auto()
     raids_analysis_all = auto()
 
@@ -122,7 +122,7 @@ async def raids_info(
     return text, ParseMode.HTML, keyboard
 
 
-async def raids_attacks(
+async def raids_loot(
         dm: DatabaseManager, callback_data: Optional[RaidsCallbackFactory]
 ) -> tuple[str, ParseMode, Optional[InlineKeyboardMarkup]]:
     selected_raid_time = callback_data.raid_time if callback_data is not None else None
@@ -134,7 +134,7 @@ async def raids_attacks(
     update_button = InlineKeyboardButton(
         text='🔄 Обновить',
         callback_data=RaidsCallbackFactory(
-            output_view=OutputView.raids_attacks, update=True, raid_time=selected_raid_time
+            output_view=OutputView.raids_loot, update=True, raid_time=selected_raid_time
         ).pack()
     )
     raids = await dm.load_raid_weekend(raid_ts_to_datetime(selected_raid_time))
@@ -188,7 +188,7 @@ async def raids_attacks(
     button_rows = [button_row]
     if raids is not None:
         button_rows.append(await build_raids_nav_row(
-            dm, OutputView.raids_attacks, OutputView.raids_attacks_all, raids, selected_raid_time
+            dm, OutputView.raids_loot, OutputView.raids_loot_all, raids, selected_raid_time
         ))
     keyboard = InlineKeyboardMarkup(inline_keyboard=button_rows)
     return text, ParseMode.HTML, keyboard
@@ -395,7 +395,7 @@ async def raids_all_list(
 ) -> tuple[str, ParseMode, Optional[InlineKeyboardMarkup]]:
     view_config = {
         OutputView.raids_info_all: ('⚔️ Информация о рейдах', OutputView.raids_info),
-        OutputView.raids_attacks_all: ('🗡️ Атаки в рейдах', OutputView.raids_attacks),
+        OutputView.raids_loot_all: ('🗡️ Атаки в рейдах', OutputView.raids_loot),
         OutputView.raids_skips_all: ('🕒 Не проатаковавшие в рейдах', OutputView.raids_skips),
         OutputView.raids_analysis_all: ('📊 Анализ атак в рейдах', OutputView.raids_analysis)
     }
@@ -505,22 +505,22 @@ async def callback_raids_info(
             await callback_query.answer()
 
 
-@router.message(Command('raids_attacks'))
-async def command_raids_attacks(message: Message, dm: DatabaseManager) -> None:
-    text, parse_mode, reply_markup = await raids_attacks(dm, None)
+@router.message(Command('raids_loot'))
+async def command_raids_loot(message: Message, dm: DatabaseManager) -> None:
+    text, parse_mode, reply_markup = await raids_loot(dm, None)
     reply_from_bot = await message.reply(text=text, parse_mode=parse_mode, reply_markup=reply_markup)
     await dm.dump_message_owner(reply_from_bot, message.from_user)
 
 
-@router.callback_query(RaidsCallbackFactory.filter(F.output_view == OutputView.raids_attacks))
-async def callback_raids_attacks(
+@router.callback_query(RaidsCallbackFactory.filter(F.output_view == OutputView.raids_loot))
+async def callback_raids_loot(
         callback_query: CallbackQuery, callback_data: RaidsCallbackFactory, dm: DatabaseManager
 ) -> None:
     user_is_message_owner = await dm.is_user_message_owner(callback_query.message, callback_query.from_user)
     if not user_is_message_owner and not callback_data.update:
         await callback_query.answer('Эта кнопка не работает для вас')
     else:
-        text, parse_mode, reply_markup = await raids_attacks(dm, callback_data)
+        text, parse_mode, reply_markup = await raids_loot(dm, callback_data)
         with suppress(TelegramBadRequest):
             await callback_query.message.edit_text(text=text, parse_mode=parse_mode, reply_markup=reply_markup)
         if callback_data.update:
@@ -593,7 +593,7 @@ async def callback_raids_analysis(
 
 
 @router.callback_query(RaidsCallbackFactory.filter(F.output_view == OutputView.raids_info_all))
-@router.callback_query(RaidsCallbackFactory.filter(F.output_view == OutputView.raids_attacks_all))
+@router.callback_query(RaidsCallbackFactory.filter(F.output_view == OutputView.raids_loot_all))
 @router.callback_query(RaidsCallbackFactory.filter(F.output_view == OutputView.raids_skips_all))
 @router.callback_query(RaidsCallbackFactory.filter(F.output_view == OutputView.raids_analysis_all))
 async def callback_raids_all_list(

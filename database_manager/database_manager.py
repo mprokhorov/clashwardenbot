@@ -1343,17 +1343,37 @@ class DatabaseManager:
         ''', self.clan_tag, retrieved_clan_war_league['season'], json.dumps(retrieved_clan_war_league))
         return True
 
-    async def load_clan_war_league(self) -> tuple[Optional[str], Optional[dict]]:
-        row = await self.acquired_connection.fetchrow('''
-            SELECT season, data
-            FROM clan_war_league
-            WHERE clan_tag = $1
-            ORDER BY season DESC
-            LIMIT 1
-        ''', self.clan_tag)
+    async def load_clan_war_league(self, season: Optional[str] = None) -> tuple[Optional[str], Optional[dict]]:
+        if season is not None:
+            row = await self.acquired_connection.fetchrow('''
+                SELECT season, data
+                FROM clan_war_league
+                WHERE (clan_tag, season) = ($1, $2)
+            ''', self.clan_tag, season)
+        else:
+            row = await self.acquired_connection.fetchrow('''
+                SELECT season, data
+                FROM clan_war_league
+                WHERE clan_tag = $1
+                ORDER BY season DESC
+                LIMIT 1
+            ''', self.clan_tag)
         if row is None:
             return None, None
         return row['season'], json.loads(row['data'])
+
+    async def load_clan_war_league_all_wars(self, season: Optional[str] = None) -> list[tuple[int, str, dict]]:
+        if season is None:
+            season, _ = await self.load_clan_war_league()
+        if season is None:
+            return []
+        rows = await self.acquired_connection.fetch('''
+            SELECT day, war_tag, data
+            FROM clan_war_league_war
+            WHERE (clan_tag, season) = ($1, $2)
+            ORDER BY day, war_tag
+        ''', self.clan_tag, season)
+        return [(row['day'], row['war_tag'], json.loads(row['data'])) for row in rows]
 
     async def load_clan_war_league_seasons(self) -> list[str]:
         rows = await self.acquired_connection.fetch('''

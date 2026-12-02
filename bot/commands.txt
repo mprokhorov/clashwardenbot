@@ -6,6 +6,7 @@ cw_list                 | 📋 Список участников КВ           
 cw_skips                | 🕒 Не проатаковавшие в КВ               | group, private | CW
 cw_ping                 | 🔔 Напомнить об атаках в КВ             | group          | CW
 cwl_info                | ⚔️ Информация об ЛВК                    | group, private | CWL
+cwl_table               | 🏆 Таблица ЛВК                          | group, private | CWL
 cwl_map                 | 🗺️ Карта ЛВК                            | group, private | CWL
 cwl_attacks             | 🗡️ Атаки в ЛВК                          | group, private | CWL
 cwl_rating              | 🪙 Рейтинг участников ЛВК               | group, private | CWL

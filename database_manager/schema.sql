@@ -230,6 +230,30 @@ create table ignore_updates_player
         foreign key (clan_tag, player_tag) references player
 );
 
+create table maintenance_event
+(
+    event_id        serial
+        constraint maintenance_event_pk
+            primary key,
+    detected_at     timestamp   not null,
+    detected_by_tag varchar(16) not null
+        constraint maintenance_event_clan_clan_tag_fk
+            references clan
+);
+
+create table maintenance_alert
+(
+    event_id integer     not null
+        constraint maintenance_alert_maintenance_event_event_id_fk
+            references maintenance_event,
+    clan_tag varchar(16) not null
+        constraint maintenance_alert_clan_clan_tag_fk
+            references clan,
+    sent_at  timestamp   not null,
+    constraint maintenance_alert_pk
+        primary key (event_id, clan_tag)
+);
+
 create table message_bot_user
 (
     clan_tag   varchar(16) not null,

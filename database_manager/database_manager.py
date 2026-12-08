@@ -53,6 +53,9 @@ class AcquiredConnection:
 
 MIGRATIONS_DIR = os.path.join(os.path.dirname(__file__), 'migrations')
 MIGRATIONS_LOCK_ID = 2026111801
+MAINTENANCE_LOCK_ID = 2026120701
+MAINTENANCE_COOLDOWN = timedelta(minutes=20)
+MAINTENANCE_ALERT_MAX_AGE = timedelta(minutes=15)
 OPPONENT_INFO_REFRESH_SECONDS = 30 * 60
 PLAYER_RATINGS_CACHE_SECONDS = 60
 PLAYER_RATING_SEASONS_CACHE_SECONDS = 10 * 60
@@ -207,6 +210,7 @@ class DatabaseManager:
             self.raid_weekend_start_reminder,
             self.dump_clan_war_league,
             self.dump_clan_war_league_wars,
+            self.send_maintenance_alerts,
             self.set_actual_commands
         ])
 
@@ -224,6 +228,7 @@ class DatabaseManager:
             self.raid_weekend_start_reminder,
             self.dump_clan_war_league,
             self.dump_clan_war_league_wars,
+            self.send_maintenance_alerts,
             self.load_clan_war_league_rating_config,
             self.set_actual_commands
         ])
@@ -233,24 +238,75 @@ class DatabaseManager:
         if not await self.check_clan_members():
             await self.dump_clan_members()
 
+    @staticmethod
+    def is_war_shifted_by_maintenance(old_war: dict, war: dict) -> bool:
+        old_prep = old_war.get('preparationStartTime')
+        new_prep = war.get('preparationStartTime')
+        if old_prep is None or old_prep != new_prep:
+            return False
+        old_start, new_start = old_war.get('startTime'), war.get('startTime')
+        old_end, new_end = old_war.get('endTime'), war.get('endTime')
+        is_start_shifted = old_start is not None and new_start is not None and new_start > old_start
+        is_end_shifted = old_end is not None and new_end is not None and new_end > old_end
+        return is_start_shifted or is_end_shifted
+
+    async def record_maintenance_event(self) -> bool:
+        now = self.of.utc_now()
+        async with self.connection_pool.acquire() as connection:
+            async with connection.transaction():
+                await connection.execute('SELECT pg_advisory_xact_lock($1)', MAINTENANCE_LOCK_ID)
+                last_detected_at = await connection.fetchval('''
+                    SELECT detected_at
+                    FROM maintenance_event
+                    ORDER BY detected_at DESC
+                    LIMIT 1
+                ''')
+                if last_detected_at is not None and now - last_detected_at < MAINTENANCE_COOLDOWN:
+                    return False
+                await connection.execute('''
+                    INSERT INTO maintenance_event (detected_at, detected_by_tag)
+                    VALUES ($1, $2)
+                ''', now, self.clan_tag)
+                return True
+
     async def maintenance_alert(self, old_war: dict, war: dict) -> bool:
-        are_wars_same = old_war.get('preparationStartTime') == war.get('preparationStartTime')
-        is_war_shifted = old_war.get('startTime') != war.get('startTime') or old_war.get('endTime') != war.get('endTime')
-        if are_wars_same and is_war_shifted:
-            rows = await self.acquired_connection.fetch('''
-                SELECT chat_id
-                FROM clan_chat
-                WHERE clan_tag = $1 AND send_activity_updates
-            ''', self.clan_tag)
-            for row in rows:
-                await self.send_message_to_chat(
-                    user_id=None,
-                    chat_id=row['chat_id'],
-                    message_text=f'<b>💬 Технический перерыв завершён</b>\n',
-                    user_ids_to_ping=None
-                )
-            return True
-        return False
+        if not self.is_war_shifted_by_maintenance(old_war, war):
+            return False
+        await self.record_maintenance_event()
+        return True
+
+    async def send_maintenance_alerts(self) -> bool:
+        now = self.of.utc_now()
+        cutoff = now - MAINTENANCE_ALERT_MAX_AGE
+        rows = await self.acquired_connection.fetch('''
+            INSERT INTO maintenance_alert (event_id, clan_tag, sent_at)
+            SELECT event_id, $2, $3
+            FROM maintenance_event
+            WHERE detected_at >= $1
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM maintenance_alert
+                  WHERE maintenance_alert.event_id = maintenance_event.event_id
+                    AND maintenance_alert.clan_tag = $2
+              )
+            ON CONFLICT (event_id, clan_tag) DO NOTHING
+            RETURNING event_id
+        ''', cutoff, self.clan_tag, now)
+        if not rows:
+            return False
+        chat_rows = await self.acquired_connection.fetch('''
+            SELECT chat_id
+            FROM clan_chat
+            WHERE clan_tag = $1 AND send_activity_updates
+        ''', self.clan_tag)
+        for chat_row in chat_rows:
+            await self.send_message_to_chat(
+                user_id=None,
+                chat_id=chat_row['chat_id'],
+                message_text=f'<b>💬 Технический перерыв завершён</b>\n',
+                user_ids_to_ping=None
+            )
+        return True
 
     async def load_privacy_mode(self) -> bool:
         self.is_privacy_mode_enabled = await self.acquired_connection.fetchval('''

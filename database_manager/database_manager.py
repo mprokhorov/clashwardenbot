@@ -280,14 +280,14 @@ class DatabaseManager:
         cutoff = now - MAINTENANCE_ALERT_MAX_AGE
         rows = await self.acquired_connection.fetch('''
             INSERT INTO maintenance_alert (event_id, clan_tag, sent_at)
-            SELECT event_id, $2, $3
+            SELECT event_id, $2::varchar, $3
             FROM maintenance_event
             WHERE detected_at >= $1
               AND NOT EXISTS (
                   SELECT 1
                   FROM maintenance_alert
                   WHERE maintenance_alert.event_id = maintenance_event.event_id
-                    AND maintenance_alert.clan_tag = $2
+                    AND maintenance_alert.clan_tag = $2::varchar
               )
             ON CONFLICT (event_id, clan_tag) DO NOTHING
             RETURNING event_id
